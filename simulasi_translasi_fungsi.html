@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Translasi Fungsi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome untuk Icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .no-select {
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        svg {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-full overflow-hidden flex items-center justify-center no-select p-2 md:p-4 font-sans">
+
+    <!-- Container Utama Landscape 16:9 (Tema Cerah) -->
+    <div class="w-full aspect-[16/9] max-h-full max-w-7xl bg-white border border-slate-200 rounded-2xl shadow-xl flex overflow-hidden p-3 gap-3">
+        
+        <!-- Area Kiri: Grid Kartesius (Latar Belakang Putih Bersih) -->
+        <div class="flex-1 bg-white rounded-xl border border-slate-200 overflow-hidden relative flex items-center justify-center shadow-inner">
+            <svg id="cartesian-grid" class="w-full h-full select-none">
+                <defs>
+                    <!-- Area kliping agar kurva fungsi tidak keluar dari batas grid -->
+                    <clipPath id="grid-clip">
+                        <rect id="clip-rect" x="0" y="0" width="100" height="100" />
+                    </clipPath>
+                    <!-- Kepala Panah Vektor Translasi -->
+                    <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+                    </marker>
+                    <!-- Kepala Panah Sumbu Utama -->
+                    <marker id="arrow-axis" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                    </marker>
+                </defs>
+                
+                <!-- Grid Dinamis -->
+                <g id="grid-lines"></g>
+                <g id="axis-lines"></g>
+                <g id="axis-labels" class="text-[12px] fill-slate-600 font-bold font-mono"></g>
+                
+                <!-- Kurva Fungsi (Di-klip dalam batas grid) -->
+                <g clip-path="url(#grid-clip)">
+                    <!-- Fungsi Asli f(x) -->
+                    <path id="func-original" fill="none" stroke="#4f46e5" stroke-width="3" opacity="0.8" />
+                    <!-- Fungsi Hasil Translasi g(x) -->
+                    <path id="func-translated" fill="none" stroke="#e11d48" stroke-width="3.5" />
+                    
+                    <!-- Vektor Pergeseran Titik Acuan (0,0) -> (a,b) -->
+                    <line id="vector-arrow" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="4,4" marker-end="url(#arrow)" />
+                    
+                    <!-- Titik Acuan -->
+                    <circle id="ref-point-original" r="5" class="fill-indigo-600 stroke-white stroke-2 shadow" />
+                    <circle id="ref-point-translated" r="5" class="fill-rose-600 stroke-white stroke-2 shadow" />
+                </g>
+            </svg>
+
+            <!-- Koordinat Kursor -->
+            <div class="absolute bottom-2 left-2 font-mono text-xs text-slate-600 bg-slate-50/90 px-2.5 py-1 rounded-md border border-slate-200">
+                Kursor: <span id="coordinates-under-cursor">(0, 0)</span>
+            </div>
+        </div>
+
+        <!-- Area Kanan: Panel Kontrol Ringkas & Minimalis -->
+        <div class="w-60 bg-slate-50 rounded-xl flex flex-col justify-between p-2 border border-slate-100">
+            
+            <div class="space-y-4">
+                <!-- Pemilih Jenis Fungsi Dasar -->
+                <div class="space-y-1.5">
+                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block text-center">Fungsi Dasar f(x)</span>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-200/60 p-1 rounded-lg">
+                        <button onclick="setBaseFunction('quadratic')" id="btn-quadratic" class="py-1.5 text-xs font-bold rounded-md transition-all bg-white text-indigo-600 shadow-sm">
+                            x²
+                        </button>
+                        <button onclick="setBaseFunction('linear')" id="btn-linear" class="py-1.5 text-xs font-bold rounded-md transition-all text-slate-600 hover:text-slate-800">
+                            x
+                        </button>
+                        <button onclick="setBaseFunction('absolute')" id="btn-absolute" class="py-1.5 text-xs font-bold rounded-md transition-all text-slate-600 hover:text-slate-800">
+                            |x|
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tampilan Persamaan Fungsi Real-time -->
+                <div class="space-y-2">
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="text-[9px] text-indigo-500 font-bold uppercase tracking-wider">Fungsi Asli f(x)</div>
+                        <div class="text-sm font-black text-indigo-600 font-mono mt-0.5" id="eq-original">f(x) = x²</div>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="text-[9px] text-rose-500 font-bold uppercase tracking-wider">Hasil Translasi g(x)</div>
+                        <div class="text-sm font-black text-rose-600 font-mono mt-0.5" id="eq-translated">g(x) = (x - 3)² + 2</div>
+                    </div>
+                </div>
+
+                <!-- Input Vektor Translasi -->
+                <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider text-center border-b border-slate-100 pb-1.5">
+                        Translasi T(a, b)
+                    </div>
+                    
+                    <!-- Input Komponen a (Horizontal) -->
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-slate-600 font-bold font-mono">a (mendatar)</span>
+                        <div class="flex items-center bg-slate-50 border border-slate-200 rounded-lg overflow-hidden">
+                            <button onclick="adjustVal('ta', -1)" class="px-2.5 py-1.5 hover:bg-slate-200 text-slate-500 transition-colors text-xs font-black">-</button>
+                            <input type="number" id="input-ta" value="3" class="w-10 bg-transparent text-center font-mono text-xs font-bold text-slate-800 focus:outline-none py-1" step="1">
+                            <button onclick="adjustVal('ta', 1)" class="px-2.5 py-1.5 hover:bg-slate-200 text-slate-500 transition-colors text-xs font-black">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Input Komponen b (Vertikal) -->
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-slate-600 font-bold font-mono">b (tegak)</span>
+                        <div class="flex items-center bg-slate-50 border border-slate-200 rounded-lg overflow-hidden">
+                            <button onclick="adjustVal('tb', -1)" class="px-2.5 py-1.5 hover:bg-slate-200 text-slate-500 transition-colors text-xs font-black">-</button>
+                            <input type="number" id="input-tb" value="2" class="w-10 bg-transparent text-center font-mono text-xs font-bold text-slate-800 focus:outline-none py-1" step="1">
+                            <button onclick="adjustVal('tb', 1)" class="px-2.5 py-1.5 hover:bg-slate-200 text-slate-500 transition-colors text-xs font-black">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Atur Ulang -->
+            <div class="mt-4">
+                <button onclick="resetView()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-md">
+                    <i class="fa-solid fa-arrow-rotate-left"></i> Reset Fungsi
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Logika Utama Simulasi -->
+    <script>
+        // State Global Aplikasi
+        let state = {
+            baseFuncType: 'quadratic', // 'linear', 'quadratic', 'absolute'
+            vecT: { a: 3, b: 2 },
+            gridSize: 500, 
+            gridRange: 10,  
+            pxPerUnit: 25, 
+        };
+
+        const svg = document.getElementById('cartesian-grid');
+        const gridLinesG = document.getElementById('grid-lines');
+        const axisLinesG = document.getElementById('axis-lines');
+        const axisLabelsG = document.getElementById('axis-labels');
+        const clipRect = document.getElementById('clip-rect');
+
+        const pathOriginal = document.getElementById('func-original');
+        const pathTranslated = document.getElementById('func-translated');
+        const vectorArrow = document.getElementById('vector-arrow');
+        const refOriginal = document.getElementById('ref-point-original');
+        const refTranslated = document.getElementById('ref-point-translated');
+
+        const inputTa = document.getElementById('input-ta');
+        const inputTb = document.getElementById('input-tb');
+
+        // Definisi Fungsi Matematika
+        const functions = {
+            linear: {
+                f: (x) => x,
+                name: 'f(x) = x',
+                getTranslatedName: (a, b) => {
+                    let partA = a === 0 ? 'x' : (a > 0 ? `(x - ${a})` : `(x + ${Math.abs(a)})`);
+                    let partB = b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`);
+                    return `g(x) = ${partA}${partB}`;
+                }
+            },
+            quadratic: {
+                f: (x) => x * x,
+                name: 'f(x) = x²',
+                getTranslatedName: (a, b) => {
+                    let partA = a === 0 ? 'x²' : (a > 0 ? `(x - ${a})²` : `(x + ${Math.abs(a)})²`);
+                    let partB = b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`);
+                    return `g(x) = ${partA}${partB}`;
+                }
+            },
+            absolute: {
+                f: (x) => Math.abs(x),
+                name: 'f(x) = |x|',
+                getTranslatedName: (a, b) => {
+                    let partA = a === 0 ? '|x|' : (a > 0 ? `|x - ${a}|` : `|x + ${Math.abs(a)}|`);
+                    let partB = b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`);
+                    return `g(x) = ${partA}${partB}`;
+                }
+            }
+        };
+
+        // Setup Awal Aplikasi
+        window.addEventListener('load', () => {
+            setupGridDimensions();
+            drawGrid();
+            updateUI();
+            
+            // Event Listener Input Manual
+            inputTa.addEventListener('input', (e) => {
+                state.vecT.a = parseInt(e.target.value) || 0;
+                updateUI();
+            });
+            inputTb.addEventListener('input', (e) => {
+                state.vecT.b = parseInt(e.target.value) || 0;
+                updateUI();
+            });
+
+            // Monitor koordinat kursor hover
+            svg.addEventListener('mousemove', (e) => {
+                const rect = svg.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                const gridCoord = svgToGrid(mouseX, mouseY);
+                document.getElementById('coordinates-under-cursor').textContent = `(${gridCoord.x}, ${gridCoord.y})`;
+            });
+        });
+
+        window.addEventListener('resize', () => {
+            setupGridDimensions();
+            drawGrid();
+            updateUI();
+        });
+
+        function setupGridDimensions() {
+            const rect = svg.getBoundingClientRect();
+            // Tentukan dimensi kliping agar pas dengan ukuran SVG
+            clipRect.setAttribute('width', rect.width);
+            clipRect.setAttribute('height', rect.height);
+
+            state.gridSize = Math.min(rect.width, rect.height);
+            state.pxPerUnit = state.gridSize / (state.gridRange * 2 + 1.8);
+        }
+
+        // Konversi Koordinat Grid <-> SVG
+        function gridToSvg(x, y) {
+            const centerX = svg.getBoundingClientRect().width / 2;
+            const centerY = svg.getBoundingClientRect().height / 2;
+            return {
+                x: centerX + x * state.pxPerUnit,
+                y: centerY - y * state.pxPerUnit
+            };
+        }
+
+        function svgToGrid(svgX, svgY) {
+            const centerX = svg.getBoundingClientRect().width / 2;
+            const centerY = svg.getBoundingClientRect().height / 2;
+            const gridX = Math.round((svgX - centerX) / state.pxPerUnit);
+            const gridY = Math.round((centerY - svgY) / state.pxPerUnit);
+            
+            const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+            return {
+                x: clamp(gridX, -state.gridRange, state.gridRange),
+                y: clamp(gridY, -state.gridRange, state.gridRange)
+            };
+        }
+
+        // Gambar Grid Kartesius
+        function drawGrid() {
+            gridLinesG.innerHTML = '';
+            axisLinesG.innerHTML = '';
+            axisLabelsG.innerHTML = '';
+
+            const range = state.gridRange;
+
+            for (let i = -range; i <= range; i++) {
+                const pStartVert = gridToSvg(i, -range);
+                const pEndVert = gridToSvg(i, range);
+                const isAxis = i === 0;
+                
+                // Garis Grid Vertikal
+                gridLinesG.appendChild(createSvgLine(
+                    pStartVert.x, pStartVert.y, pEndVert.x, pEndVert.y,
+                    isAxis ? '#475569' : '#cbd5e1', isAxis ? 2 : 0.5
+                ));
+
+                const pStartHoriz = gridToSvg(-range, i);
+                const pEndHoriz = gridToSvg(range, i);
+                
+                // Garis Grid Horizontal
+                gridLinesG.appendChild(createSvgLine(
+                    pStartHoriz.x, pStartHoriz.y, pEndHoriz.x, pEndHoriz.y,
+                    isAxis ? '#475569' : '#cbd5e1', isAxis ? 2 : 0.5
+                ));
+
+                // Label Angka Sumbu
+                if (i !== 0) {
+                    const posLabelX = gridToSvg(i, -0.6);
+                    const textX = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    textX.setAttribute('x', posLabelX.x);
+                    textX.setAttribute('y', posLabelX.y);
+                    textX.setAttribute('text-anchor', 'middle');
+                    textX.textContent = i;
+                    axisLabelsG.appendChild(textX);
+
+                    const posLabelY = gridToSvg(0.5, i);
+                    const textY = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    textY.setAttribute('x', posLabelY.x);
+                    textY.setAttribute('y', posLabelY.y + 4);
+                    textY.setAttribute('text-anchor', 'start');
+                    textY.textContent = i;
+                    axisLabelsG.appendChild(textY);
+                }
+            }
+
+            const xLeft = gridToSvg(-range - 0.4, 0);
+            const xRight = gridToSvg(range + 0.4, 0);
+            const yBottom = gridToSvg(0, -range - 0.4);
+            const yTop = gridToSvg(0, range + 0.4);
+
+            axisLinesG.appendChild(createSvgLine(xLeft.x, xLeft.y, xRight.x, xRight.y, '#475569', 2, 'url(#arrow-axis)'));
+            axisLinesG.appendChild(createSvgLine(yBottom.x, yBottom.y, yTop.x, yTop.y, '#475569', 2, 'url(#arrow-axis)'));
+        }
+
+        function createSvgLine(x1, y1, x2, y2, color, strokeWidth, markerEnd = '') {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', x1);
+            line.setAttribute('y1', y1);
+            line.setAttribute('x2', x2);
+            line.setAttribute('y2', y2);
+            line.setAttribute('stroke', color);
+            line.setAttribute('stroke-width', strokeWidth);
+            if (markerEnd) line.setAttribute('marker-end', markerEnd);
+            return line;
+        }
+
+        // Ubah Jenis Fungsi Dasar f(x)
+        function setBaseFunction(type) {
+            state.baseFuncType = type;
+            
+            // Atur status aktif button pemilih
+            const types = ['quadratic', 'linear', 'absolute'];
+            types.forEach(t => {
+                const btn = document.getElementById(`btn-${t}`);
+                if (t === type) {
+                    btn.className = "py-1.5 text-xs font-bold rounded-md transition-all bg-white text-indigo-600 shadow-sm";
+                } else {
+                    btn.className = "py-1.5 text-xs font-bold rounded-md transition-all text-slate-600 hover:text-slate-800";
+                }
+            });
+
+            updateUI();
+        }
+
+        // Naikkan/Turunkan Nilai Translasi via Tombol +/-
+        function adjustVal(field, change) {
+            if (field === 'ta') {
+                state.vecT.a += change;
+                inputTa.value = state.vecT.a;
+            } else if (field === 'tb') {
+                state.vecT.b += change;
+                inputTb.value = state.vecT.b;
+            }
+            updateUI();
+        }
+
+        // Reset Fungsi ke Setelan Semula
+        function resetView() {
+            state.vecT = { a: 3, b: 2 };
+            inputTa.value = 3;
+            inputTb.value = 2;
+            setBaseFunction('quadratic');
+        }
+
+        // Generate String Path d SVG untuk Menggambar Kurva Fungsi
+        function generatePathD(fn) {
+            let points = [];
+            const step = 0.1;
+            // Sampling x sedikit di luar batas grid agar kurva terlihat berlanjut halus hingga ke tepi grid
+            for (let x = -state.gridRange - 2; x <= state.gridRange + 2; x += step) {
+                let y = fn(x);
+                if (isNaN(y) || !isFinite(y)) continue;
+                let svgPt = gridToSvg(x, y);
+                points.push(`${svgPt.x},${svgPt.y}`);
+            }
+            return points.length > 0 ? "M " + points.join(" L ") : "";
+        }
+
+        // Sinkronisasi Seluruh Perubahan Data ke Layar
+        function updateUI() {
+            const activeFunc = functions[state.baseFuncType];
+            
+            // Update Teks Rumus Matematika
+            document.getElementById('eq-original').textContent = activeFunc.name;
+            document.getElementById('eq-translated').textContent = activeFunc.getTranslatedName(state.vecT.a, state.vecT.b);
+
+            // Gambar Kurva f(x) Asli
+            const pathD_orig = generatePathD(activeFunc.f);
+            pathOriginal.setAttribute('d', pathD_orig);
+
+            // Gambar Kurva g(x) Hasil Translasi: g(x) = f(x - a) + b
+            const pathD_trans = generatePathD(x => activeFunc.f(x - state.vecT.a) + state.vecT.b);
+            pathTranslated.setAttribute('d', pathD_trans);
+
+            // Atur Posisi Titik Acuan (0,0) -> (a,b)
+            const pOrig_svg = gridToSvg(0, 0);
+            const pTrans_svg = gridToSvg(state.vecT.a, state.vecT.b);
+
+            refOriginal.setAttribute('cx', pOrig_svg.x);
+            refOriginal.setAttribute('cy', pOrig_svg.y);
+
+            refTranslated.setAttribute('cx', pTrans_svg.x);
+            refTranslated.setAttribute('cy', pTrans_svg.y);
+
+            // Gambar Panah Vektor Pergeseran
+            vectorArrow.setAttribute('x1', pOrig_svg.x);
+            vectorArrow.setAttribute('y1', pOrig_svg.y);
+            vectorArrow.setAttribute('x2', pTrans_svg.x);
+            vectorArrow.setAttribute('y2', pTrans_svg.y);
+        }
+    </script>
+</body>
+</html>
